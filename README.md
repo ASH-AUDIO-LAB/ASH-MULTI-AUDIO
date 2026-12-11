@@ -1,40 +1,44 @@
 # ASH MULTI AUDIO
 
-Aplicación Android experimental para comprobar si un teléfono permite reproducir simultáneamente por dos altavoces Bluetooth.
+Aplicación Android experimental para validar la reproducción de audio de una misma fuente local hacia dos salidas Bluetooth seleccionadas.
 
-## Estado actual
+## Estado real
 
-La aplicación está en fase de validación técnica. El APK se compila automáticamente con GitHub Actions. No se considera demostrado el funcionamiento dual hasta probarlo físicamente en el teléfono de destino.
+El proyecto compila mediante GitHub Actions y genera un APK de depuración. Esto verifica la compilación, no la compatibilidad de doble Bluetooth del teléfono. No se considera terminado ni validado hasta realizar pruebas acústicas en el HONOR 90 Smart (CLK-NX1).
 
-## Funciones implementadas en la prueba
+## Funciones presentes en el código
 
-- Detecta salidas Bluetooth Bluetooth A2DP y altavoces Bluetooth LE compatibles que Android expone como salida.
-- Permite seleccionar manualmente hasta dos salidas detectadas.
-- Incluye controles de volumen independientes para cada canal durante la prueba.
-- Conserva la selección al actualizar la lista mientras los dispositivos sigan conectados.
-- Actualiza la lista ante conexiones/desconexiones y detiene la prueba si ya no quedan dos altavoces Bluetooth seleccionables.
-- Abre dos canales PCM independientes mediante `AudioTrack`.
-- Permite elegir un archivo de audio local y decodificarlo a PCM para enviarlo a ambos canales.
-- Utiliza un servicio de primer plano durante la reproducción de archivos para mantener visible la sesión de audio.
-- Solicita una salida preferida distinta para cada canal.
-- Genera tonos distintos para identificar cada canal.
-- Consulta `AudioTrack.routedDevice` para mostrar la salida efectiva que Android informa para cada canal.
-- Informa de si Android comunica dos identificadores de ruta diferentes.
-- Detiene y libera los canales al pulsar **Detener audio** o cerrar la actividad.
+- Detección de salidas Bluetooth A2DP y de altavoces Bluetooth LE que Android expone como `TYPE_BLE_SPEAKER`.
+- Selección manual de hasta dos salidas detectadas.
+- Conservación de la selección al actualizar la lista mientras los dispositivos sigan conectados.
+- Actualización de la lista ante eventos de conexión/desconexión.
+- Prueba de tonos diferentes mediante dos objetos `AudioTrack` independientes.
+- Selección de un archivo local mediante el selector de documentos y decodificación con `MediaExtractor`/`MediaCodec`.
+- Envío del PCM decodificado a los dos canales de audio.
+- Controles de volumen independientes para los `AudioTrack` activos.
+- Solicitud de una salida preferida distinta para cada canal y lectura de `AudioTrack.routedDevice` durante la prueba de tonos.
+- Servicio Android de primer plano declarado para la sesión de reproducción de archivos.
+- Parada y liberación de recursos al detener la reproducción o cerrar la actividad.
 
-## Qué falta demostrar
+## Pendiente de validar o completar
 
-- Que el dispositivo Android/HONOR permite dos rutas Bluetooth simultáneas.
-- Que ambos altavoces físicos emiten sonido a la vez.
-- La estabilidad durante reproducción prolongada, cambios de conexión y pantalla apagada.
-- La latencia y sincronización entre altavoces de distintas marcas.
+- Compatibilidad real de dos salidas Bluetooth simultáneas en el HONOR 90 Smart.
+- Confirmación acústica de que ambos altavoces emiten a la vez.
+- Confirmación de las rutas efectivas durante la reproducción de archivos (el informe de rutas se consulta actualmente en la prueba de tonos).
+- Estabilidad prolongada, pantalla apagada, cambio de aplicación y desconexiones durante la reproducción.
+- Sincronización y compensación de latencia entre altavoces.
+- Manejo más amplio de formatos PCM de salida del decodificador y archivos multicanal.
+- Reproductor completo: pausa, reanudación, avance, biblioteca y estado de reproducción.
+- Verificación de que el servicio de primer plano mantiene de forma fiable la sesión en los distintos firmwares Android.
 
-Que `setPreferredDevice` acepte una selección o que `routedDevice` informe de dos rutas no sustituye la comprobación acústica real.
+## Límites importantes
 
-## Limitaciones
-
-Esta prueba genera tonos propios de la aplicación. No captura ni duplica el audio de otras aplicaciones como Spotify o YouTube. Tampoco implementa todavía volumen independiente por altavoz, corrección de latencia, servicio de reproducción en segundo plano ni una interfaz de reproductor completa.
+- La aplicación reproduce archivos elegidos dentro de la propia aplicación. No intercepta ni duplica universalmente el audio de Spotify, YouTube u otras aplicaciones.
+- `AudioTrack.setPreferredDevice()` solicita una ruta; que la petición sea aceptada no garantiza que el sistema/HAL mantenga dos salidas Bluetooth simultáneas.
+- `AudioTrack.routedDevice` informa de la ruta que Android comunica, pero no demuestra que el altavoz físico esté emitiendo sonido.
+- Android y el firmware del fabricante pueden impedir dos rutas A2DP simultáneas para una aplicación normal.
+- No se garantiza sincronización perfecta entre marcas/modelos.
 
 ## Compilación
 
-GitHub Actions compila automáticamente un APK de depuración al subir cambios a `main`. El archivo se publica como artefacto de la ejecución.
+GitHub Actions compila automáticamente un APK de depuración al subir cambios a `main`. El paquete se publica como artefacto de la ejecución. Una compilación correcta no equivale a una prueba funcional en el teléfono.
