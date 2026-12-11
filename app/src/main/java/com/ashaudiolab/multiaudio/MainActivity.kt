@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -40,6 +41,24 @@ class MainActivity : Activity() {
     private var mediaThread: Thread? = null
     private val mediaRunning = AtomicBoolean(false)
     private var selected = mutableSetOf<Int>()
+    private val outputDeviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+            runOnUiThread {
+                refreshDevices()
+                if ((running.get() || mediaRunning.get()) && selected.size < 2) {
+                    stopTest("Se ha conectado un dispositivo menos del necesario. Conecta dos altavoces Bluetooth.")
+                }
+            }
+        }
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+            runOnUiThread {
+                refreshDevices()
+                if ((running.get() || mediaRunning.get()) && selected.size < 2) {
+                    stopTest("Se ha perdido una salida Bluetooth. La reproducción se ha detenido.")
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,6 +67,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 40)
         }
         buildUi()
+        audioManager.registerAudioDeviceCallback(outputDeviceCallback, null)
         refreshDevices()
     }
 
@@ -138,7 +158,9 @@ class MainActivity : Activity() {
 
         selected.clear()
         selected.addAll(previouslySelected.filter { id -> eligible.any { it.id == id } })
-        if (selected.isEmpty()) eligible.take(2).forEach { selected.add(it.id) }
+        if (selected.size < 2) {
+            eligible.filterNot { selected.contains(it.id) }.take(2 - selected.size).forEach { selected.add(it.id) }
+        }
 
         devicesContainer.removeAllViews()
         if (eligible.isEmpty()) {
@@ -443,6 +465,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        try { audioManager.unregisterAudioDeviceCallback(outputDeviceCallback) } catch (_: Exception) {}
         if (isFinishing) stopTest("Aplicación cerrada")
         super.onDestroy()
     }
