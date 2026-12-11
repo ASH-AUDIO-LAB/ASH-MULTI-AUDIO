@@ -53,7 +53,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val intro = TextView(this).apply {
-            text = "Selecciona hasta dos salidas y prueba si el teléfono permite reproducir por ambas."
+            text = "Prueba dedicada a dos altavoces Bluetooth. No se utilizará el altavoz del teléfono ni una salida USB como sustituto."
             textSize = 15f
             setTextColor(0xFFCCCCCC.toInt())
             setPadding(0, 18, 0, 18)
@@ -85,20 +85,15 @@ class MainActivity : Activity() {
         val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
         val eligible = outputs.filter {
             it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-            (Build.VERSION.SDK_INT >= 31 && (it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER)) ||
-            it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-            it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-        }.sortedBy {
-            if (it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                (Build.VERSION.SDK_INT >= 31 && (it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))) 0 else 1
-        }
+            (Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER)
+        }.sortedBy { it.id }
         selected.clear()
         devicesText.text = if (eligible.isEmpty()) "No se detectan salidas disponibles." else eligible.mapIndexed { index, d ->
             if (index < 2) selected.add(d.id)
             val name = try { d.productName?.toString() ?: "Dispositivo de audio" } catch (_: SecurityException) { "Dispositivo Bluetooth (permiso necesario)" }
             "${if (index < 2) "☑" else "☐"}  $name\n    Tipo: ${typeName(d.type)}  ·  ID: ${d.id}"
-        }.joinToString("\n\n") + "\n\nSe seleccionan automáticamente las dos primeras salidas compatibles para esta prueba."
-        status.text = "Salidas detectadas: ${eligible.size}"
+        }.joinToString("\n\n") + "\n\nSe seleccionan automáticamente hasta dos salidas Bluetooth. Esta prueba no usa altavoz interno ni USB."
+        status.text = "Salidas Bluetooth detectadas: ${eligible.size}"
     }
 
     private fun typeName(type: Int): String = when (type) {
@@ -115,7 +110,7 @@ class MainActivity : Activity() {
         refreshDevices()
         val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { selected.contains(it.id) }
         if (outputs.size < 2) {
-            status.text = "Prueba no iniciada: conecta dos salidas de audio."
+            status.text = "Prueba no iniciada: conecta dos altavoces Bluetooth compatibles. No se sustituye el segundo por el altavoz del móvil."
             return
         }
         running.set(true)
