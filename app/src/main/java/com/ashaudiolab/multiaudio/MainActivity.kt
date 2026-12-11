@@ -330,15 +330,20 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread { status.text = "No se pudo reproducir el archivo: ${e.message ?: "formato no compatible"}" }
             } finally {
+                val completedNormally = mediaRunning.get()
                 mediaRunning.set(false)
                 try { stopService(Intent(this, PlaybackKeepAliveService::class.java)) } catch (_: Exception) {}
                 try { decoder?.stop() } catch (_: Exception) {}
                 try { decoder?.release() } catch (_: Exception) {}
                 try { extractor?.release() } catch (_: Exception) {}
-                if (isFinishing || isDestroyed) {
-                    synchronized(tracks) {
-                        tracks.forEach { try { it.stop(); it.release() } catch (_: Exception) {} }
-                        tracks.clear()
+                synchronized(tracks) {
+                    tracks.forEach { try { it.pause(); it.flush(); it.stop(); it.release() } catch (_: Exception) {} }
+                    tracks.clear()
+                }
+                runOnUiThread {
+                    volumeContainer.removeAllViews()
+                    if (!isFinishing) {
+                        status.text = if (completedNormally) "Reproducción finalizada." else "Reproducción detenida."
                     }
                 }
             }
