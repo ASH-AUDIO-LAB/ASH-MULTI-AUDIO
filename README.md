@@ -10,6 +10,7 @@ La aplicación está en fase de validación técnica. El APK se compila automát
 
 - Detecta salidas Bluetooth Bluetooth A2DP y altavoces Bluetooth LE compatibles que Android expone como salida.
 - Permite seleccionar manualmente hasta dos salidas detectadas.
+- Incluye controles de volumen independientes para cada canal durante la prueba.
 - Conserva la selección al actualizar la lista mientras los dispositivos sigan conectados.
 - Abre dos canales PCM independientes mediante `AudioTrack`.
 - Solicita una salida preferida distinta para cada canal.
