@@ -9,6 +9,11 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -32,6 +37,8 @@ class MainActivity : Activity() {
     private val running = AtomicBoolean(false)
     private var tracks = mutableListOf<AudioTrack>()
     private var workers = mutableListOf<Thread>()
+    private var mediaThread: Thread? = null
+    private val mediaRunning = AtomicBoolean(false)
     private var selected = mutableSetOf<Int>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,7 +100,14 @@ class MainActivity : Activity() {
             setPadding(0, 8, 0, 8)
         }
         val refresh = Button(this).apply { text = "Buscar / actualizar altavoces"; setOnClickListener { refreshDevices() } }
-        val test = Button(this).apply { text = "Probar audio simultáneo"; setOnClickListener { startTest() } }
+        val test = Button(this).apply { text = "Probar audio simultáneo (tonos)"; setOnClickListener { startTest() } }
+        val music = Button(this).apply { text = "Elegir música del teléfono"; setOnClickListener {
+            val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "audio/*"
+            }
+            startActivityForResult(pick, 51)
+        } }
         val stop = Button(this).apply { text = "Detener audio"; setOnClickListener { stopTest("Audio detenido") } }
         root.addView(title)
         root.addView(intro)
@@ -109,6 +123,7 @@ class MainActivity : Activity() {
         root.addView(volumeContainer)
         root.addView(refresh)
         root.addView(test)
+        root.addView(music)
         root.addView(stop)
         setContentView(ScrollView(this).apply { addView(root) })
     }
@@ -169,6 +184,135 @@ class MainActivity : Activity() {
         AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> "USB"
         AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Altavoz del teléfono"
         else -> "Audio"
+    }
+
+    @Deprecated("Legacy activity result used for broad Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 51 && resultCode == RESULT_OK) {
+            data?.data?.let { startMusicPlayback(it) }
+        }
+    }
+
+    private fun startMusicPlayback(uri: Uri) {
+        stopTest("Preparando archivo de audio…")
+        refreshDevices()
+        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .filter { selected.contains(it.id) }
+            .sortedBy { selected.indexOf(it.id) }
+        if (outputs.size < 2) {
+            status.text = "Conecta y selecciona dos altavoces Bluetooth antes de reproducir música."
+            return
+        }
+        mediaRunning.set(true)
+        status.text = "Abriendo música…"
+        mediaThread = thread(name = "ASH-Media-Decoder") {
+            var extractor: MediaExtractor? = null
+            var decoder: MediaCodec? = null
+            try {
+                extractor = MediaExtractor()
+                extractor.setDataSource(this, uri, null)
+                var audioTrackIndex = -1
+                var mime: String? = null
+                for (i in 0 until extractor.trackCount) {
+                    val format = extractor.getTrackFormat(i)
+                    val candidate = format.getString(MediaFormat.KEY_MIME)
+                    if (candidate?.startsWith("audio/") == true) {
+                        audioTrackIndex = i
+                        mime = candidate
+                        break
+                    }
+                }
+                if (audioTrackIndex < 0 || mime == null) throw IllegalArgumentException("El archivo no contiene una pista de audio compatible.")
+                extractor.selectTrack(audioTrackIndex)
+                decoder = MediaCodec.createDecoderByType(mime)
+                decoder.configure(extractor.getTrackFormat(audioTrackIndex), null, null, 0)
+                decoder.start()
+
+                var inputFinished = false
+                var outputFinished = false
+                var audioFormatReady = false
+                val info = MediaCodec.BufferInfo()
+                while (mediaRunning.get() && !outputFinished) {
+                    if (!inputFinished) {
+                        val inputIndex = decoder.dequeueInputBuffer(10000)
+                        if (inputIndex >= 0) {
+                            val inputBuffer = decoder.getInputBuffer(inputIndex)!!
+                            val sampleSize = extractor.readSampleData(inputBuffer, 0)
+                            if (sampleSize < 0) {
+                                decoder.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputFinished = true
+                            } else {
+                                decoder.queueInputBuffer(inputIndex, 0, sampleSize, extractor.sampleTime, 0)
+                                extractor.advance()
+                            }
+                        }
+                    }
+                    val outputIndex = decoder.dequeueOutputBuffer(info, 10000)
+                    when {
+                        outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            val format = decoder.outputFormat
+                            val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                            val channelCount = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                            if (channelCount !in 1..2) throw IllegalArgumentException("Este archivo tiene $channelCount canales; la prueba admite mono o estéreo.")
+                            val channelMask = if (channelCount == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
+                            val minBuffer = AudioTrack.getMinBufferSize(sampleRate, channelMask, AudioFormat.ENCODING_PCM_16BIT)
+                            if (minBuffer <= 0) throw IllegalStateException("Formato PCM no compatible: $sampleRate Hz.")
+                            outputs.take(2).forEachIndexed { index, device ->
+                                val track = AudioTrack.Builder()
+                                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                                    .setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(channelMask).build())
+                                    .setBufferSizeInBytes(minBuffer.coerceAtLeast(8192) * 2)
+                                    .setTransferMode(AudioTrack.MODE_STREAM)
+                                    .build()
+                                val accepted = track.setPreferredDevice(device)
+                                track.setVolume(0.8f)
+                                synchronized(tracks) { tracks.add(track) }
+                                track.play()
+                                runOnUiThread {
+                                    status.text = "Canal ${index + 1}: ${device.productName} · ruta solicitada ${if (accepted) "aceptada" else "rechazada"}"
+                                }
+                            }
+                            audioFormatReady = true
+                            runOnUiThread { buildVolumeControls() }
+                        }
+                        outputIndex >= 0 -> {
+                            val outputBuffer = decoder.getOutputBuffer(outputIndex)
+                            if (audioFormatReady && outputBuffer != null && info.size > 0) {
+                                val base = outputBuffer.duplicate()
+                                base.position(info.offset)
+                                base.limit(info.offset + info.size)
+                                synchronized(tracks) {
+                                    tracks.toList().forEach { track ->
+                                        val copy = base.duplicate()
+                                        track.write(copy, copy.remaining(), AudioTrack.WRITE_BLOCKING)
+                                    }
+                                }
+                            }
+                            if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputFinished = true
+                            decoder.releaseOutputBuffer(outputIndex, false)
+                        }
+                    }
+                }
+                runOnUiThread {
+                    if (mediaRunning.get()) status.text = "Reproducción finalizada."
+                    else status.text = "Reproducción detenida."
+                }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "No se pudo reproducir el archivo: ${e.message ?: "formato no compatible"}" }
+            } finally {
+                mediaRunning.set(false)
+                try { decoder?.stop() } catch (_: Exception) {}
+                try { decoder?.release() } catch (_: Exception) {}
+                try { extractor?.release() } catch (_: Exception) {}
+                if (isFinishing || isDestroyed) {
+                    synchronized(tracks) {
+                        tracks.forEach { try { it.stop(); it.release() } catch (_: Exception) {} }
+                        tracks.clear()
+                    }
+                }
+            }
+        }
     }
 
     private fun startTest() {
@@ -274,10 +418,17 @@ class MainActivity : Activity() {
 
     private fun stopTest(message: String) {
         running.set(false)
+        mediaRunning.set(false)
+        if (Thread.currentThread() !== mediaThread) {
+            try { mediaThread?.join(500) } catch (_: InterruptedException) {}
+        }
+        mediaThread = null
         workers.forEach { try { it.join(150) } catch (_: InterruptedException) {} }
         workers.clear()
-        tracks.forEach { try { it.pause(); it.flush(); it.stop(); it.release() } catch (_: Exception) {} }
-        tracks.clear()
+        synchronized(tracks) {
+            tracks.forEach { try { it.pause(); it.flush(); it.stop(); it.release() } catch (_: Exception) {} }
+            tracks.clear()
+        }
         volumeContainer.removeAllViews()
         status.text = message
     }
