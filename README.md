@@ -13,6 +13,8 @@ La aplicación está en fase de validación técnica. El APK se compila automát
 - Incluye controles de volumen independientes para cada canal durante la prueba.
 - Conserva la selección al actualizar la lista mientras los dispositivos sigan conectados.
 - Abre dos canales PCM independientes mediante `AudioTrack`.
+- Permite elegir un archivo de audio local y decodificarlo a PCM para enviarlo a ambos canales.
+- Utiliza un servicio de primer plano durante la reproducción de archivos para mantener visible la sesión de audio.
 - Solicita una salida preferida distinta para cada canal.
 - Genera tonos distintos para identificar cada canal.
 - Consulta `AudioTrack.routedDevice` para mostrar la salida efectiva que Android informa para cada canal.
