@@ -173,8 +173,8 @@ class MainActivity : Activity() {
             }.distinct().size
             runOnUiThread {
                 if (running.get()) {
-                    status.text = report.joinToString("\\n") +
-                        if (distinctRoutes == 2) "\\n\\nAndroid informa de dos rutas distintas. Falta confirmar que ambos altavoces suenan." else "\\n\\nNo se han confirmado dos rutas distintas."
+                    status.text = report.joinToString("\n") +
+                        if (distinctRoutes == 2) "\n\nAndroid informa de dos rutas distintas. Falta confirmar que ambos altavoces suenan." else "\n\nNo se han confirmado dos rutas distintas."
                 }
             }
         }
