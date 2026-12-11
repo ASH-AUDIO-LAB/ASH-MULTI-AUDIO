@@ -40,6 +40,17 @@ class MainActivity : Activity() {
         refreshDevices()
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 40) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                refreshDevices()
+            } else {
+                status.text = "Permiso Bluetooth denegado. Autorízalo en Ajustes para identificar los altavoces."
+            }
+        }
+    }
+
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -88,7 +99,7 @@ class MainActivity : Activity() {
             (Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER)
         }.sortedBy { it.id }
         selected.clear()
-        devicesText.text = if (eligible.isEmpty()) "No se detectan salidas disponibles." else eligible.mapIndexed { index, d ->
+        devicesText.text = if (eligible.isEmpty()) "No se detectan altavoces Bluetooth conectados. Empareja y conecta dos altavoces." else eligible.mapIndexed { index, d ->
             if (index < 2) selected.add(d.id)
             val name = try { d.productName?.toString() ?: "Dispositivo de audio" } catch (_: SecurityException) { "Dispositivo Bluetooth (permiso necesario)" }
             "${if (index < 2) "☑" else "☐"}  $name\n    Tipo: ${typeName(d.type)}  ·  ID: ${d.id}"
