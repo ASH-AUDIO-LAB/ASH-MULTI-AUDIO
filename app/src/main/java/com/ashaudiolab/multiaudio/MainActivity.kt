@@ -155,7 +155,29 @@ class MainActivity : Activity() {
                 return
             }
         }
-        status.text = "Prueba activa. Comprueba si suenan los dos altavoces. Las rutas reales se verificarán a continuación."
+        status.text = "Prueba activa. Midiendo las rutas reales de cada canal…"
+        val activeTracks = tracks.toList()
+        thread(name = "ASH-Route-Check") {
+            Thread.sleep(1200)
+            val report = activeTracks.mapIndexed { index, track ->
+                val routed = try { track.routedDevice } catch (_: Exception) { null }
+                if (routed == null) {
+                    "Canal ${index + 1}: Android no informa de una salida efectiva."
+                } else {
+                    val name = try { routed.productName?.toString() ?: "Dispositivo sin nombre" } catch (_: Exception) { "Dispositivo de audio" }
+                    "Canal ${index + 1}: ${name} · ${typeName(routed.type)} · ID ${routed.id}"
+                }
+            }
+            val distinctRoutes = report.mapNotNull { line ->
+                Regex("ID (\\d+)").find(line)?.groupValues?.get(1)
+            }.distinct().size
+            runOnUiThread {
+                if (running.get()) {
+                    status.text = report.joinToString("\\n") +
+                        if (distinctRoutes == 2) "\\n\\nAndroid informa de dos rutas distintas. Falta confirmar que ambos altavoces suenan." else "\\n\\nNo se han confirmado dos rutas distintas."
+                }
+            }
+        }
     }
 
     private fun stopTest(message: String) {
