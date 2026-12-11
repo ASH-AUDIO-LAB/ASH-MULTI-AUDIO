@@ -16,6 +16,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -27,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var devicesText: TextView
     private lateinit var devicesContainer: LinearLayout
+    private lateinit var volumeContainer: LinearLayout
     private val running = AtomicBoolean(false)
     private var tracks = mutableListOf<AudioTrack>()
     private var workers = mutableListOf<Thread>()
@@ -86,6 +88,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 8, 0, 8)
         }
+        volumeContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 8, 0, 8)
+        }
         val refresh = Button(this).apply { text = "Buscar / actualizar altavoces"; setOnClickListener { refreshDevices() } }
         val test = Button(this).apply { text = "Probar audio simultáneo"; setOnClickListener { startTest() } }
         val stop = Button(this).apply { text = "Detener audio"; setOnClickListener { stopTest("Audio detenido") } }
@@ -94,6 +100,13 @@ class MainActivity : Activity() {
         root.addView(status)
         root.addView(devicesText)
         root.addView(devicesContainer)
+        root.addView(TextView(this).apply {
+            text = "Volumen independiente de cada canal"
+            textSize = 15f
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(0, 12, 0, 0)
+        })
+        root.addView(volumeContainer)
         root.addView(refresh)
         root.addView(test)
         root.addView(stop)
@@ -205,6 +218,7 @@ class MainActivity : Activity() {
                 return
             }
         }
+        buildVolumeControls()
         status.text = "Prueba activa. Midiendo las rutas reales de cada canal…"
         val activeTracks = tracks.toList()
         thread(name = "ASH-Route-Check") {
@@ -230,12 +244,41 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun buildVolumeControls() {
+        volumeContainer.removeAllViews()
+        tracks.forEachIndexed { index, track ->
+            val label = TextView(this).apply {
+                text = "Canal ${index + 1} · ${if (index == 0) "Altavoz 1" else "Altavoz 2"}: 80%"
+                textSize = 13f
+                setTextColor(0xFFCCCCCC.toInt())
+            }
+            val slider = SeekBar(this).apply {
+                max = 100
+                progress = 80
+                progressTintList = android.content.res.ColorStateList.valueOf(0xFF80CBC4.toInt())
+                thumbTintList = android.content.res.ColorStateList.valueOf(0xFF80CBC4.toInt())
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        try { track.setVolume(progress / 100f) } catch (_: Exception) {}
+                        label.text = "Canal ${index + 1} · ${if (index == 0) "Altavoz 1" else "Altavoz 2"}: ${progress}%"
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                })
+            }
+            track.setVolume(0.8f)
+            volumeContainer.addView(label)
+            volumeContainer.addView(slider)
+        }
+    }
+
     private fun stopTest(message: String) {
         running.set(false)
         workers.forEach { try { it.join(150) } catch (_: InterruptedException) {} }
         workers.clear()
         tracks.forEach { try { it.pause(); it.flush(); it.stop(); it.release() } catch (_: Exception) {} }
         tracks.clear()
+        volumeContainer.removeAllViews()
         status.text = message
     }
 
