@@ -205,6 +205,13 @@ class MainActivity : Activity() {
             return
         }
         mediaRunning.set(true)
+        try {
+            startForegroundService(Intent(this, PlaybackKeepAliveService::class.java))
+        } catch (e: Exception) {
+            mediaRunning.set(false)
+            status.text = "No se pudo iniciar el servicio de reproducción: ${e.message}"
+            return
+        }
         status.text = "Abriendo música…"
         mediaThread = thread(name = "ASH-Media-Decoder") {
             var extractor: MediaExtractor? = null
@@ -302,6 +309,7 @@ class MainActivity : Activity() {
                 runOnUiThread { status.text = "No se pudo reproducir el archivo: ${e.message ?: "formato no compatible"}" }
             } finally {
                 mediaRunning.set(false)
+                try { stopService(Intent(this, PlaybackKeepAliveService::class.java)) } catch (_: Exception) {}
                 try { decoder?.stop() } catch (_: Exception) {}
                 try { decoder?.release() } catch (_: Exception) {}
                 try { extractor?.release() } catch (_: Exception) {}
@@ -419,6 +427,7 @@ class MainActivity : Activity() {
     private fun stopTest(message: String) {
         running.set(false)
         mediaRunning.set(false)
+        try { stopService(Intent(this, PlaybackKeepAliveService::class.java)) } catch (_: Exception) {}
         if (Thread.currentThread() !== mediaThread) {
             try { mediaThread?.join(500) } catch (_: InterruptedException) {}
         }
@@ -434,7 +443,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        stopTest("Aplicación cerrada")
+        if (isFinishing) stopTest("Aplicación cerrada")
         super.onDestroy()
     }
 }
