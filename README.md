@@ -2,6 +2,10 @@
 
 Aplicación Android experimental para comprobar la reproducción simultánea en varias salidas de audio desde un mismo teléfono.
 
+## Estado del proyecto
+
+La base inicial está guardada en GitHub. La compilación automática se ejecuta mediante GitHub Actions en cada actualización de `main`.
+
 ## Primera versión
 
 - Detecta salidas de audio disponibles.
