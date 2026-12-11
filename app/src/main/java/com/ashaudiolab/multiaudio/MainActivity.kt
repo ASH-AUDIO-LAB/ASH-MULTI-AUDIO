@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -25,6 +26,7 @@ class MainActivity : Activity() {
     private lateinit var audioManager: AudioManager
     private lateinit var status: TextView
     private lateinit var devicesText: TextView
+    private lateinit var devicesContainer: LinearLayout
     private val running = AtomicBoolean(false)
     private var tracks = mutableListOf<AudioTrack>()
     private var workers = mutableListOf<Thread>()
@@ -78,6 +80,11 @@ class MainActivity : Activity() {
         devicesText = TextView(this).apply {
             textSize = 15f
             setTextColor(0xFFFFFFFF.toInt())
+            text = "Altavoces Bluetooth disponibles:"
+        }
+        devicesContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 8, 0, 8)
         }
         val refresh = Button(this).apply { text = "Buscar / actualizar altavoces"; setOnClickListener { refreshDevices() } }
         val test = Button(this).apply { text = "Probar audio simultáneo"; setOnClickListener { startTest() } }
@@ -85,7 +92,8 @@ class MainActivity : Activity() {
         root.addView(title)
         root.addView(intro)
         root.addView(status)
-        root.addView(devicesText, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(devicesText)
+        root.addView(devicesContainer)
         root.addView(refresh)
         root.addView(test)
         root.addView(stop)
@@ -93,18 +101,52 @@ class MainActivity : Activity() {
     }
 
     private fun refreshDevices() {
+        val previouslySelected = selected.toSet()
         val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
         val eligible = outputs.filter {
             it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
             (Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER)
         }.sortedBy { it.id }
+
         selected.clear()
-        devicesText.text = if (eligible.isEmpty()) "No se detectan altavoces Bluetooth conectados. Empareja y conecta dos altavoces." else eligible.mapIndexed { index, d ->
-            if (index < 2) selected.add(d.id)
-            val name = try { d.productName?.toString() ?: "Dispositivo de audio" } catch (_: SecurityException) { "Dispositivo Bluetooth (permiso necesario)" }
-            "${if (index < 2) "☑" else "☐"}  $name\n    Tipo: ${typeName(d.type)}  ·  ID: ${d.id}"
-        }.joinToString("\n\n") + "\n\nSe seleccionan automáticamente hasta dos salidas Bluetooth. Esta prueba no usa altavoz interno ni USB."
-        status.text = "Salidas Bluetooth detectadas: ${eligible.size}"
+        selected.addAll(previouslySelected.filter { id -> eligible.any { it.id == id } })
+        if (selected.isEmpty()) eligible.take(2).forEach { selected.add(it.id) }
+
+        devicesContainer.removeAllViews()
+        if (eligible.isEmpty()) {
+            devicesContainer.addView(TextView(this).apply {
+                text = "No se detectan altavoces Bluetooth conectados. Empareja y conecta dos altavoces."
+                textSize = 15f
+                setTextColor(0xFFFFFFFF.toInt())
+                setPadding(0, 12, 0, 12)
+            })
+        } else {
+            eligible.forEach { device ->
+                val name = try {
+                    device.productName?.toString() ?: "Dispositivo Bluetooth"
+                } catch (_: SecurityException) {
+                    "Dispositivo Bluetooth (permiso necesario)"
+                }
+                val checkBox = CheckBox(this).apply {
+                    text = "$name · ${typeName(device.type)} · ID ${device.id}"
+                    textSize = 14f
+                    setTextColor(0xFFFFFFFF.toInt())
+                    buttonTintList = android.content.res.ColorStateList.valueOf(0xFF80CBC4.toInt())
+                    isChecked = selected.contains(device.id)
+                    setOnCheckedChangeListener { _, checked ->
+                        if (checked && selected.size >= 2) {
+                            isChecked = false
+                            status.text = "Puedes seleccionar como máximo dos altavoces."
+                        } else {
+                            if (checked) selected.add(device.id) else selected.remove(device.id)
+                            status.text = "Altavoces seleccionados: ${selected.size}/2"
+                        }
+                    }
+                }
+                devicesContainer.addView(checkBox)
+            }
+        }
+        status.text = "Bluetooth detectados: ${eligible.size} · seleccionados: ${selected.size}/2"
     }
 
     private fun typeName(type: Int): String = when (type) {
@@ -119,7 +161,9 @@ class MainActivity : Activity() {
     private fun startTest() {
         stopTest("Preparando prueba")
         refreshDevices()
-        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { selected.contains(it.id) }
+        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .filter { selected.contains(it.id) }
+            .sortedBy { selected.indexOf(it.id) }
         if (outputs.size < 2) {
             status.text = "Prueba no iniciada: conecta dos altavoces Bluetooth compatibles. No se sustituye el segundo por el altavoz del móvil."
             return
