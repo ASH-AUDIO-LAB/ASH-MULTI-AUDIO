@@ -49,3 +49,7 @@ GitHub Actions compila automáticamente un APK de depuración al subir cambios a
 - El valor se aplica al iniciar la siguiente prueba o reproducción de archivo y se conserva mientras la aplicación siga abierta.
 - Es una compensación manual aproximada del inicio; no mide ni corrige automáticamente la latencia variable de Bluetooth durante la reproducción.
 - La sincronización real entre altavoces debe validarse escuchando ambos dispositivos y ajustando el retardo en el teléfono de destino.
+
+
+### Preferencias guardadas
+Los niveles de volumen independientes de los dos canales y sus retardos iniciales se guardan en las preferencias privadas de la aplicación. Se restauran al volver a abrirla. Los ajustes se aplican al siguiente inicio de reproducción; el volumen también se aplica al crear cada nuevo canal.
