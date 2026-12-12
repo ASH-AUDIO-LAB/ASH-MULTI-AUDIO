@@ -131,7 +131,8 @@ class MainActivity : Activity() {
             setPadding(0, 8, 0, 8)
         }
         val refresh = Button(this).apply { text = "Buscar / actualizar altavoces"; setOnClickListener { refreshDevices() } }
-        val test = Button(this).apply { text = "Probar audio simultáneo (tonos)"; setOnClickListener { startTest() } }
+        val test = Button(this).apply { text = "Diagnóstico: tonos distintos"; setOnClickListener { startTest(false) } }
+        val sameTest = Button(this).apply { text = "Diagnóstico: mismo tono en ambos"; setOnClickListener { startTest(true) } }
         val music = Button(this).apply { text = "Elegir música del teléfono"; setOnClickListener {
             val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
@@ -154,6 +155,7 @@ class MainActivity : Activity() {
         root.addView(volumeContainer)
         root.addView(refresh)
         root.addView(test)
+        root.addView(sameTest)
         root.addView(music)
         root.addView(stop)
         setContentView(ScrollView(this).apply { addView(root) })
@@ -475,7 +477,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun startTest() {
+    private fun startTest(sameTone: Boolean = false) {
         stopTest("Preparando prueba")
         refreshDevices()
         val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
@@ -513,7 +515,7 @@ class MainActivity : Activity() {
                     }
                     val buffer = ShortArray(1024 * 2)
                     var phase = 0.0
-                    val frequency = if (index == 0) 440.0 else 554.37
+                    val frequency = if (sameTone) 440.0 else if (index == 0) 440.0 else 554.37
                     while (running.get()) {
                         for (i in buffer.indices step 2) {
                             val value = (sin(phase) * 5000).toInt().toShort()
@@ -542,7 +544,7 @@ class MainActivity : Activity() {
             }
         }
         buildVolumeControls()
-        status.text = "Prueba activa. Midiendo las rutas reales de cada canal…"
+        status.text = if (sameTone) "Prueba activa: mismo tono en ambos canales. Midiendo rutas…" else "Prueba activa: tonos distintos por canal. Midiendo rutas…"
         val activeTracks = tracks.toList()
         thread(name = "ASH-Route-Check") {
             Thread.sleep(1200)
