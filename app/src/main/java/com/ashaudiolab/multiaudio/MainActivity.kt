@@ -612,6 +612,7 @@ class MainActivity : Activity() {
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                         val delayMs = progress * 25
                         speakerStartDelayMs[index].set(delayMs)
+                        settings.edit().putInt("speaker_delay_$index", delayMs).apply()
                         delayLabel.text = "Retardo inicial canal ${index + 1}: $delayMs ms (se aplica al iniciar la siguiente reproducción)"
                     }
                     override fun onStartTrackingTouch(seekBar: SeekBar?) {}
