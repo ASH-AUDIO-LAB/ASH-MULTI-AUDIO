@@ -42,3 +42,10 @@ El proyecto compila mediante GitHub Actions y genera un APK de depuración. Esto
 ## Compilación
 
 GitHub Actions compila automáticamente un APK de depuración al subir cambios a `main`. El paquete se publica como artefacto de la ejecución. Una compilación correcta no equivale a una prueba funcional en el teléfono.
+
+
+### Ajuste manual de sincronización (experimental)
+- Cada canal dispone de un retardo inicial ajustable de 0 a 1500 ms, en pasos de 25 ms.
+- El valor se aplica al iniciar la siguiente prueba o reproducción de archivo y se conserva mientras la aplicación siga abierta.
+- Es una compensación manual aproximada del inicio; no mide ni corrige automáticamente la latencia variable de Bluetooth durante la reproducción.
+- La sincronización real entre altavoces debe validarse escuchando ambos dispositivos y ajustando el retardo en el teléfono de destino.
