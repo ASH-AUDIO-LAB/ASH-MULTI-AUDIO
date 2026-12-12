@@ -81,3 +81,7 @@ La app comprueba que el decodificador de la sesión anterior haya terminado de c
 
 ### Pausa sin consumir las colas
 Al pausar la reproducción de un archivo, la aplicación pausa los AudioTrack y detiene temporalmente el bucle de decodificación. Así no sigue produciendo bloques PCM que puedan llenar las colas limitadas mientras las salidas están detenidas. Al reanudar, el decodificador continúa desde el punto pendiente.
+
+
+### Protección de selección y cierre de actividad
+La selección de altavoces queda bloqueada mientras hay una prueba o reproducción activa, para evitar que la interfaz muestre una selección distinta de las rutas abiertas. Al destruir o recrear la Activity se solicita el cierre de la sesión de audio y sus recursos.
