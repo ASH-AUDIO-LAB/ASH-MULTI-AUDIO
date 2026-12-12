@@ -53,3 +53,7 @@ GitHub Actions compila automáticamente un APK de depuración al subir cambios a
 
 ### Preferencias guardadas
 Los niveles de volumen independientes de los dos canales y sus retardos iniciales se guardan en las preferencias privadas de la aplicación. Se restauran al volver a abrirla. Los ajustes se aplican al siguiente inicio de reproducción; el volumen también se aplica al crear cada nuevo canal.
+
+
+### Selección recordada de altavoces
+La aplicación guarda los dos dispositivos elegidos y trata de reconocerlos al reconectar. Utiliza la dirección Bluetooth cuando Android la expone; si el fabricante la oculta, recurre al tipo y nombre del dispositivo, que no son identificadores únicos si hay dos altavoces con el mismo nombre. Si un altavoz guardado no está conectado, no lo sustituye silenciosamente por otro. La primera instalación propone hasta dos salidas detectadas; después respeta la selección guardada, incluso si se deja vacía.
