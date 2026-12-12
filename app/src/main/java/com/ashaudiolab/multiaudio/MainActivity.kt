@@ -47,17 +47,18 @@ class MainActivity : Activity() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
             runOnUiThread {
                 refreshDevices()
-                if ((running.get() || mediaRunning.get()) && selected.size < 2) {
-                    stopTest("Se ha conectado un dispositivo menos del necesario. Conecta dos altavoces Bluetooth.")
-                }
+                // Una conexión nueva no debe cambiar las dos salidas ya elegidas durante una sesión.
             }
         }
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
             runOnUiThread {
-                refreshDevices()
-                if ((running.get() || mediaRunning.get()) && selected.size < 2) {
-                    stopTest("Se ha perdido una salida Bluetooth. La reproducción se ha detenido.")
+                val selectedOutputWasRemoved = removedDevices.any { selected.contains(it.id) }
+                // Detener antes de refrescar: la lista puede proponer un altavoz de sustitución,
+                // pero nunca debemos cambiar silenciosamente la ruta de una sesión activa.
+                if (selectedOutputWasRemoved && (running.get() || mediaRunning.get())) {
+                    stopTest("Se ha desconectado uno de los dos altavoces seleccionados. Audio detenido; vuelve a elegir ambos altavoces.")
                 }
+                refreshDevices()
             }
         }
     }
