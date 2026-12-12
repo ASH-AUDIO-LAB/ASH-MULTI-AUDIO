@@ -159,6 +159,24 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(root) })
     }
 
+    private fun deviceIdentity(device: AudioDeviceInfo): String {
+        val address = if (Build.VERSION.SDK_INT >= 28) {
+            try { device.address?.trim().orEmpty() } catch (_: Exception) { "" }
+        } else ""
+        val name = try { device.productName?.toString()?.trim().orEmpty() } catch (_: Exception) { "" }
+        return if (address.isNotBlank()) {
+            "bt:${device.type}:${address.lowercase()}"
+        } else {
+            // Algunos fabricantes ocultan la dirección Bluetooth; el nombre es una alternativa menos precisa.
+            "name:${device.type}:${name.lowercase()}"
+        }
+    }
+
+    private fun saveSelectedSpeakerIdentities(eligible: List<AudioDeviceInfo>) {
+        val keys = eligible.filter { selected.contains(it.id) }.map { deviceIdentity(it) }.toSet()
+        settings.edit().putStringSet("selected_speakers", keys).apply()
+    }
+
     private fun refreshDevices() {
         val previouslySelected = selected.toSet()
         val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
@@ -167,10 +185,16 @@ class MainActivity : Activity() {
             (Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER)
         }.sortedBy { it.id }
 
+        val savedKeys = settings.getStringSet("selected_speakers", emptySet())?.toSet().orEmpty()
         selected.clear()
-        selected.addAll(previouslySelected.filter { id -> eligible.any { it.id == id } })
-        if (selected.size < 2) {
-            eligible.filterNot { selected.contains(it.id) }.take(2 - selected.size).forEach { selected.add(it.id) }
+        if (savedKeys.isNotEmpty()) {
+            selected.addAll(eligible.filter { deviceIdentity(it) in savedKeys }.map { it.id })
+        } else {
+            selected.addAll(previouslySelected.filter { id -> eligible.any { it.id == id } })
+            if (selected.isEmpty() && eligible.isNotEmpty()) {
+                eligible.take(2).forEach { selected.add(it.id) }
+            }
+            saveSelectedSpeakerIdentities(eligible)
         }
 
         devicesContainer.removeAllViews()
@@ -200,6 +224,7 @@ class MainActivity : Activity() {
                             status.text = "Puedes seleccionar como máximo dos altavoces."
                         } else {
                             if (checked) selected.add(device.id) else selected.remove(device.id)
+                            saveSelectedSpeakerIdentities(eligible)
                             status.text = "Altavoces seleccionados: ${selected.size}/2"
                         }
                     }
