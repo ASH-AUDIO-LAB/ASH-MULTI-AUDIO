@@ -44,6 +44,8 @@ class MainActivity : Activity() {
     private var mediaThread: Thread? = null
     private val mediaRunning = AtomicBoolean(false)
     private val speakerStartDelayMs = arrayOf(AtomicInteger(0), AtomicInteger(0))
+    private val speakerVolumePercent = arrayOf(AtomicInteger(80), AtomicInteger(80))
+    private val settings by lazy { getSharedPreferences("ash_multi_audio_settings", Context.MODE_PRIVATE) }
     private var selected = mutableSetOf<Int>()
     private val outputDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
@@ -68,6 +70,10 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        for (index in 0..1) {
+            speakerStartDelayMs[index].set(settings.getInt("speaker_delay_$index", 0).coerceIn(0, 1500))
+            speakerVolumePercent[index].set(settings.getInt("speaker_volume_$index", 80).coerceIn(0, 100))
+        }
         if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 40)
         }
@@ -318,7 +324,7 @@ class MainActivity : Activity() {
                                     throw IllegalStateException("No se pudo inicializar el canal ${index + 1} para este archivo.")
                                 }
                                 val accepted = track.setPreferredDevice(device)
-                                track.setVolume(0.8f)
+                                track.setVolume(speakerVolumePercent[index].get() / 100f)
                                 synchronized(tracks) { tracks.add(track) }
                                 track.play()
                                 val queue = ArrayBlockingQueue<ByteArray>(8)
@@ -542,17 +548,19 @@ class MainActivity : Activity() {
         volumeContainer.removeAllViews()
         tracks.forEachIndexed { index, track ->
             val label = TextView(this).apply {
-                text = "Canal ${index + 1} · ${if (index == 0) "Altavoz 1" else "Altavoz 2"}: 80%"
+                text = "Canal ${index + 1} · ${if (index == 0) "Altavoz 1" else "Altavoz 2"}: ${speakerVolumePercent[index].get()}%"
                 textSize = 13f
                 setTextColor(0xFFCCCCCC.toInt())
             }
             val slider = SeekBar(this).apply {
                 max = 100
-                progress = 80
+                progress = speakerVolumePercent[index].get()
                 progressTintList = android.content.res.ColorStateList.valueOf(0xFF80CBC4.toInt())
                 thumbTintList = android.content.res.ColorStateList.valueOf(0xFF80CBC4.toInt())
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        speakerVolumePercent[index].set(progress)
+                        settings.edit().putInt("speaker_volume_$index", progress).apply()
                         try { track.setVolume(progress / 100f) } catch (_: Exception) {}
                         label.text = "Canal ${index + 1} · ${if (index == 0) "Altavoz 1" else "Altavoz 2"}: ${progress}%"
                     }
