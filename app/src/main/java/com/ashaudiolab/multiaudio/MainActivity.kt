@@ -560,7 +560,7 @@ class MainActivity : Activity() {
                     override fun onStopTrackingTouch(seekBar: SeekBar?) {}
                 })
             }
-            track.setVolume(0.8f)
+            track.setVolume(speakerVolumePercent[index].get() / 100f)
             volumeContainer.addView(label)
             volumeContainer.addView(slider)
 
