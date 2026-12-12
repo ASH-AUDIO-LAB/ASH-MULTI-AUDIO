@@ -436,7 +436,9 @@ class MainActivity : Activity() {
                     "Canal ${index + 1}: Android no informa de una salida efectiva."
                 } else {
                     val name = try { routed.productName?.toString() ?: "Dispositivo sin nombre" } catch (_: Exception) { "Dispositivo de audio" }
-                    "Canal ${index + 1}: ${name} · ${typeName(routed.type)} · ID ${routed.id}"
+                    val expectedId = outputs.getOrNull(index)?.id
+                    "Canal ${index + 1}: ${name} · ${typeName(routed.type)} · ID ${routed.id}" +
+                        if (expectedId == routed.id) " (coincide con la selección)" else " (NO coincide con la selección)"
                 }
             }
             val distinctRoutes = report.mapNotNull { line ->
