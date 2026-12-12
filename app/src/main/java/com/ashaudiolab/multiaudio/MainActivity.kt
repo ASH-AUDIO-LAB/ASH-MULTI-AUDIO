@@ -227,7 +227,14 @@ class MainActivity : Activity() {
                     setTextColor(0xFFFFFFFF.toInt())
                     buttonTintList = android.content.res.ColorStateList.valueOf(0xFF80CBC4.toInt())
                     isChecked = selected.contains(device.id)
-                    setOnCheckedChangeListener { _, checked ->
+                    setOnCheckedChangeListener { buttonView, checked ->
+                        if (running.get() || mediaRunning.get()) {
+                            // No cambiar la selección visual durante una sesión: las rutas
+                            // activas pertenecen a los dos dispositivos elegidos al arrancar.
+                            buttonView.isChecked = selected.contains(device.id)
+                            status.text = "Detén la reproducción antes de cambiar los altavoces."
+                            return@setOnCheckedChangeListener
+                        }
                         if (checked && selected.size >= 2) {
                             isChecked = false
                             status.text = "Puedes seleccionar como máximo dos altavoces."
@@ -725,7 +732,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         try { audioManager.unregisterAudioDeviceCallback(outputDeviceCallback) } catch (_: Exception) {}
-        if (isFinishing) stopTest("Aplicación cerrada")
+        // Evita dejar AudioTrack o escritores vivos si Android recrea o cierra la Activity.
+        stopTest("Aplicación cerrada")
         super.onDestroy()
     }
 }
