@@ -69,3 +69,7 @@ La pantalla ofrece dos pruebas: tonos diferentes para distinguir qué canal suen
 
 ### Pausa y reanudación
 Durante la reproducción de un archivo local aparecen controles para pausar y reanudar los canales de audio activos conjuntamente. La pausa detiene la salida de los AudioTrack de la sesión; las colas de audio están limitadas para evitar crecimiento de memoria mientras se pausa. La función debe validarse en el dispositivo físico con dos salidas Bluetooth.
+
+
+### Protección contra rutas no deseadas
+La aplicación no continúa si Android rechaza la salida Bluetooth solicitada. Tras iniciar una sesión, comprueba la salida efectiva de cada AudioTrack; si cualquiera no coincide con el altavoz seleccionado, detiene la reproducción en lugar de aceptar silenciosamente una ruta alternativa. La comprobación de ruta del sistema no sustituye la verificación física del sonido.
