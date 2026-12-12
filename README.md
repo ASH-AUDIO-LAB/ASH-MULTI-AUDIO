@@ -85,3 +85,7 @@ Al pausar la reproducción de un archivo, la aplicación pausa los AudioTrack y 
 
 ### Protección de selección y cierre de actividad
 La selección de altavoces queda bloqueada mientras hay una prueba o reproducción activa, para evitar que la interfaz muestre una selección distinta de las rutas abiertas. Al destruir o recrear la Activity se solicita el cierre de la sesión de audio y sus recursos.
+
+
+### Cierre seguro de tonos de diagnóstico
+Al detener una prueba de tonos, se paran primero los AudioTrack para desbloquear posibles escrituras pendientes y después se espera a los hilos escritores. No se inicia otra sesión mientras queden hilos de audio de la prueba anterior activos.
