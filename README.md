@@ -73,3 +73,7 @@ Durante la reproducción de un archivo local aparecen controles para pausar y re
 
 ### Protección contra rutas no deseadas
 La aplicación no continúa si Android rechaza la salida Bluetooth solicitada. Tras iniciar una sesión, comprueba la salida efectiva de cada AudioTrack; si cualquiera no coincide con el altavoz seleccionado, detiene la reproducción en lugar de aceptar silenciosamente una ruta alternativa. La comprobación de ruta del sistema no sustituye la verificación física del sonido.
+
+
+### Cambio seguro entre sesiones
+La app comprueba que el decodificador de la sesión anterior haya terminado de cerrarse antes de permitir iniciar otra reproducción o prueba. Así evita solapar dos sesiones que todavía estén liberando sus canales de audio.
