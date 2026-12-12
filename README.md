@@ -57,3 +57,7 @@ Los niveles de volumen independientes de los dos canales y sus retardos iniciale
 
 ### Selección recordada de altavoces
 La aplicación guarda los dos dispositivos elegidos y trata de reconocerlos al reconectar. Utiliza la dirección Bluetooth cuando Android la expone; si el fabricante la oculta, recurre al tipo y nombre del dispositivo, que no son identificadores únicos si hay dos altavoces con el mismo nombre. Si un altavoz guardado no está conectado, no lo sustituye silenciosamente por otro. La primera instalación propone hasta dos salidas detectadas; después respeta la selección guardada, incluso si se deja vacía.
+
+
+### Cierre seguro de reproducción
+Al detener una reproducción de archivo, la aplicación solicita primero el fin de las escrituras y deja que el hilo decodificador libere sus propios recursos. Si el cierre tarda más de 1,5 segundos, evita liberar los AudioTrack desde otro hilo mientras aún podrían estar utilizándose.
