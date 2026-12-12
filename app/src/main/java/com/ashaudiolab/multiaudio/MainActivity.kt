@@ -360,6 +360,10 @@ class MainActivity : Activity() {
                                     throw IllegalStateException("No se pudo inicializar el canal ${index + 1} para este archivo.")
                                 }
                                 val accepted = track.setPreferredDevice(device)
+                                if (!accepted) {
+                                    track.release()
+                                    throw IllegalStateException("Android ha rechazado la salida Bluetooth solicitada para el canal ${index + 1}; no se iniciará en otra salida.")
+                                }
                                 track.setVolume(speakerVolumePercent[index].get() / 100f)
                                 synchronized(tracks) { tracks.add(track) }
                                 track.play()
@@ -533,6 +537,10 @@ class MainActivity : Activity() {
                     throw IllegalStateException("No se pudo inicializar el canal de audio.")
                 }
                 val accepted = track.setPreferredDevice(device)
+                if (!accepted) {
+                    track.release()
+                    throw IllegalStateException("Android ha rechazado la salida Bluetooth solicitada para el canal ${index + 1}; no se iniciará en otra salida.")
+                }
                 tracks.add(track)
                 track.play()
                 val label = try { device.productName.toString() } catch (_: Exception) { "Salida ${index + 1}" }
