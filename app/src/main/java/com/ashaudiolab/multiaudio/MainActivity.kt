@@ -174,7 +174,7 @@ class MainActivity : Activity() {
 
     private fun saveSelectedSpeakerIdentities(eligible: List<AudioDeviceInfo>) {
         val keys = eligible.filter { selected.contains(it.id) }.map { deviceIdentity(it) }.toSet()
-        settings.edit().putStringSet("selected_speakers", keys).apply()
+        settings.edit().putStringSet("selected_speakers", keys).putBoolean("speaker_selection_configured", true).apply()
     }
 
     private fun refreshDevices() {
@@ -187,7 +187,7 @@ class MainActivity : Activity() {
 
         val savedKeys = settings.getStringSet("selected_speakers", emptySet())?.toSet().orEmpty()
         selected.clear()
-        if (savedKeys.isNotEmpty()) {
+        if (settings.getBoolean("speaker_selection_configured", false)) {
             selected.addAll(eligible.filter { deviceIdentity(it) in savedKeys }.map { it.id })
         } else {
             selected.addAll(previouslySelected.filter { id -> eligible.any { it.id == id } })
