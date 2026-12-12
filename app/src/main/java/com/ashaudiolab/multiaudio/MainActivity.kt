@@ -371,6 +371,7 @@ class MainActivity : Activity() {
                                 track.setVolume(speakerVolumePercent[index].get() / 100f)
                                 synchronized(tracks) { tracks.add(track) }
                                 track.play()
+                                if (playbackPaused.get()) track.pause()
                                 val queue = ArrayBlockingQueue<ByteArray>(8)
                                 audioQueues.add(queue)
                                 val writer = thread(name = "ASH-File-Writer-$index") {
