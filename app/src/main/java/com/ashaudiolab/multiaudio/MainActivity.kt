@@ -627,10 +627,22 @@ class MainActivity : Activity() {
         running.set(false)
         mediaRunning.set(false)
         try { stopService(Intent(this, PlaybackKeepAliveService::class.java)) } catch (_: Exception) {}
-        if (Thread.currentThread() !== mediaThread) {
-            try { mediaThread?.join(500) } catch (_: InterruptedException) {}
+
+        // Si hay un decodificador activo, primero se detienen sus AudioTrack para
+        // desbloquear escrituras y se deja que su propio finally libere los recursos.
+        val activeMediaThread = mediaThread
+        if (activeMediaThread != null && Thread.currentThread() !== activeMediaThread) {
+            val activeTracks = synchronized(tracks) { tracks.toList() }
+            activeTracks.forEach { try { it.pause(); it.flush(); it.stop() } catch (_: Exception) {} }
+            try { activeMediaThread.join(1500) } catch (_: InterruptedException) {}
+            if (activeMediaThread.isAlive) {
+                volumeContainer.removeAllViews()
+                status.text = "$message · terminando de cerrar el audio…"
+                return
+            }
+            mediaThread = null
         }
-        mediaThread = null
+
         workers.forEach { try { it.join(150) } catch (_: InterruptedException) {} }
         workers.clear()
         synchronized(tracks) {
