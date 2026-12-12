@@ -389,16 +389,22 @@ class MainActivity : Activity() {
             return
         }
         running.set(true)
+        val writeFailureReported = AtomicBoolean(false)
         outputs.take(2).forEachIndexed { index, device ->
             try {
                 val sampleRate = 48000
                 val min = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+                if (min <= 0) throw IllegalStateException("Android no admite PCM estéreo a 48 kHz en esta salida (código $min).")
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                     .setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
                     .setBufferSizeInBytes((min.coerceAtLeast(4096)) * 2)
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .build()
+                if (track.state != AudioTrack.STATE_INITIALIZED) {
+                    track.release()
+                    throw IllegalStateException("No se pudo inicializar el canal de audio.")
+                }
                 val accepted = track.setPreferredDevice(device)
                 tracks.add(track)
                 track.play()
@@ -415,7 +421,16 @@ class MainActivity : Activity() {
                             phase += 2.0 * PI * frequency / sampleRate
                             if (phase > 2.0 * PI) phase -= 2.0 * PI
                         }
-                        track.write(buffer, 0, buffer.size)
+                        val written = track.write(buffer, 0, buffer.size)
+                        if (written < 0) {
+                            if (writeFailureReported.compareAndSet(false, true)) {
+                                running.set(false)
+                                runOnUiThread {
+                                    stopTest("Android ha interrumpido el canal ${index + 1} (error $written). Comprueba la conexión Bluetooth y vuelve a intentarlo.")
+                                }
+                            }
+                            break
+                        }
                     }
                 })
                 status.text = "Canal ${index + 1}: $label · selección de ruta ${if (accepted) "aceptada" else "rechazada"}"
