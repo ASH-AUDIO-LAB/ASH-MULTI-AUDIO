@@ -27,6 +27,7 @@ import android.widget.TextView
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.math.PI
 import kotlin.math.sin
@@ -42,6 +43,7 @@ class MainActivity : Activity() {
     private var workers = mutableListOf<Thread>()
     private var mediaThread: Thread? = null
     private val mediaRunning = AtomicBoolean(false)
+    private val speakerStartDelayMs = arrayOf(AtomicInteger(0), AtomicInteger(0))
     private var selected = mutableSetOf<Int>()
     private val outputDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
@@ -323,6 +325,9 @@ class MainActivity : Activity() {
                                 audioQueues.add(queue)
                                 val writer = thread(name = "ASH-File-Writer-$index") {
                                     try {
+                                        // Compensación inicial manual por salida; no mide automáticamente la latencia Bluetooth.
+                                        val startupDelay = speakerStartDelayMs[index].get()
+                                        if (startupDelay > 0) Thread.sleep(startupDelay.toLong())
                                         while (true) {
                                             val pcm = queue.take()
                                             if (pcm.isEmpty()) break
@@ -471,6 +476,10 @@ class MainActivity : Activity() {
                 track.play()
                 val label = try { device.productName.toString() } catch (_: Exception) { "Salida ${index + 1}" }
                 workers.add(thread(name = "ASH-Audio-$index") {
+                    val startupDelay = speakerStartDelayMs[index].get()
+                    if (startupDelay > 0) {
+                        try { Thread.sleep(startupDelay.toLong()) } catch (_: InterruptedException) { return@thread }
+                    }
                     val buffer = ShortArray(1024 * 2)
                     var phase = 0.0
                     val frequency = if (index == 0) 440.0 else 554.37
@@ -554,6 +563,30 @@ class MainActivity : Activity() {
             track.setVolume(0.8f)
             volumeContainer.addView(label)
             volumeContainer.addView(slider)
+
+            val delayLabel = TextView(this).apply {
+                text = "Retardo inicial canal ${index + 1}: ${speakerStartDelayMs[index].get()} ms (se aplica al iniciar la siguiente reproducción)"
+                textSize = 12f
+                setTextColor(0xFFAAAAAA.toInt())
+                setPadding(0, 10, 0, 2)
+            }
+            val delaySlider = SeekBar(this).apply {
+                max = 60 // 0–1500 ms en pasos de 25 ms
+                progress = (speakerStartDelayMs[index].get() / 25).coerceIn(0, 60)
+                progressTintList = android.content.res.ColorStateList.valueOf(0xFF80CBC4.toInt())
+                thumbTintList = android.content.res.ColorStateList.valueOf(0xFF80CBC4.toInt())
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        val delayMs = progress * 25
+                        speakerStartDelayMs[index].set(delayMs)
+                        delayLabel.text = "Retardo inicial canal ${index + 1}: $delayMs ms (se aplica al iniciar la siguiente reproducción)"
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                })
+            }
+            volumeContainer.addView(delayLabel)
+            volumeContainer.addView(delaySlider)
         }
     }
 
