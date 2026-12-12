@@ -284,6 +284,9 @@ class MainActivity : Activity() {
                     val outputIndex = decoder.dequeueOutputBuffer(info, 10000)
                     when {
                         outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            if (audioFormatReady) {
+                                throw IllegalStateException("El decodificador ha cambiado el formato PCM durante la reproducción. Se detiene para evitar mezclar formatos en las colas de los altavoces.")
+                            }
                             val format = decoder.outputFormat
                             val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                             val channelCount = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
@@ -379,6 +382,10 @@ class MainActivity : Activity() {
                                 base.position(info.offset)
                                 base.limit(info.offset + info.size)
                                 val pcm = ByteArray(base.remaining())
+                                val bytesPerFrame = 2 * (decoder.outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
+                                if (pcm.isEmpty() || pcm.size % bytesPerFrame != 0) {
+                                    throw IllegalStateException("El bloque PCM recibido no está alineado con los fotogramas de audio.")
+                                }
                                 base.get(pcm)
                                 audioQueues.forEachIndexed { index, queue ->
                                     if (!queue.offer(pcm.copyOf(), 750, TimeUnit.MILLISECONDS)) {
