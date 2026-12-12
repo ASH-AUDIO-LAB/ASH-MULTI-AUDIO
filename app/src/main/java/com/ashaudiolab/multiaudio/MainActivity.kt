@@ -270,7 +270,7 @@ class MainActivity : Activity() {
 
     private fun startMusicPlayback(uri: Uri) {
         stopTest("Preparando archivo de audio…")
-        if (mediaThread?.isAlive == true) {
+        if (mediaThread?.isAlive == true || workers.any { it.isAlive }) {
             status.text = "La sesión anterior aún está cerrándose. Espera un momento antes de iniciar otra reproducción."
             return
         }
@@ -536,8 +536,8 @@ class MainActivity : Activity() {
 
     private fun startTest(sameTone: Boolean = false) {
         stopTest("Preparando prueba")
-        if (mediaThread?.isAlive == true) {
-            status.text = "La sesión de música anterior aún está cerrándose. Espera un momento antes de iniciar la prueba."
+        if (mediaThread?.isAlive == true || workers.any { it.isAlive }) {
+            status.text = "La sesión de audio anterior aún está cerrándose. Espera un momento antes de iniciar la prueba."
             return
         }
         refreshDevices()
@@ -720,7 +720,16 @@ class MainActivity : Activity() {
             mediaThread = null
         }
 
-        workers.forEach { try { it.join(150) } catch (_: InterruptedException) {} }
+        // Detener las salidas antes de esperar a los escritores evita dejarlos bloqueados
+        // dentro de AudioTrack.write mientras la Activity intenta liberar los recursos.
+        val toneTracks = synchronized(tracks) { tracks.toList() }
+        toneTracks.forEach { try { it.pause(); it.flush(); it.stop() } catch (_: Exception) {} }
+        workers.forEach { try { it.join(1000) } catch (_: InterruptedException) {} }
+        if (workers.any { it.isAlive }) {
+            volumeContainer.removeAllViews()
+            status.text = "$message · esperando a que termine el canal de audio…"
+            return
+        }
         workers.clear()
         synchronized(tracks) {
             tracks.forEach { try { it.pause(); it.flush(); it.stop(); it.release() } catch (_: Exception) {} }
