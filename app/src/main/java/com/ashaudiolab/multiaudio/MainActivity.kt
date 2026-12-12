@@ -38,6 +38,8 @@ class MainActivity : Activity() {
     private lateinit var devicesText: TextView
     private lateinit var devicesContainer: LinearLayout
     private lateinit var volumeContainer: LinearLayout
+    private lateinit var pauseButton: Button
+    private val playbackPaused = AtomicBoolean(false)
     private val running = AtomicBoolean(false)
     private var tracks = mutableListOf<AudioTrack>()
     private var workers = mutableListOf<Thread>()
@@ -140,6 +142,10 @@ class MainActivity : Activity() {
             }
             startActivityForResult(pick, 51)
         } }
+        pauseButton = Button(this).apply {
+            text = "Pausar reproducción"
+            setOnClickListener { toggleMusicPause() }
+        }
         val stop = Button(this).apply { text = "Detener audio"; setOnClickListener { stopTest("Audio detenido") } }
         root.addView(title)
         root.addView(intro)
@@ -157,6 +163,7 @@ class MainActivity : Activity() {
         root.addView(test)
         root.addView(sameTest)
         root.addView(music)
+        root.addView(pauseButton)
         root.addView(stop)
         setContentView(ScrollView(this).apply { addView(root) })
     }
@@ -256,6 +263,8 @@ class MainActivity : Activity() {
 
     private fun startMusicPlayback(uri: Uri) {
         stopTest("Preparando archivo de audio…")
+        playbackPaused.set(false)
+        pauseButton.text = "Pausar reproducción"
         refreshDevices()
         val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             .filter { selected.contains(it.id) }
@@ -453,6 +462,8 @@ class MainActivity : Activity() {
             } finally {
                 val completedNormally = mediaRunning.get()
                 mediaRunning.set(false)
+                playbackPaused.set(false)
+                runOnUiThread { if (::pauseButton.isInitialized) pauseButton.text = "Pausar reproducción" }
                 try { stopService(Intent(this, PlaybackKeepAliveService::class.java)) } catch (_: Exception) {}
                 try { decoder?.stop() } catch (_: Exception) {}
                 try { decoder?.release() } catch (_: Exception) {}
@@ -475,6 +486,23 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun toggleMusicPause() {
+        if (!mediaRunning.get()) {
+            status.text = "No hay música de archivo reproduciéndose."
+            return
+        }
+        val pauseNow = !playbackPaused.get()
+        playbackPaused.set(pauseNow)
+        val activeTracks = synchronized(tracks) { tracks.toList() }
+        activeTracks.forEach { track ->
+            try {
+                if (pauseNow) track.pause() else track.play()
+            } catch (_: Exception) {}
+        }
+        pauseButton.text = if (pauseNow) "Reanudar reproducción" else "Pausar reproducción"
+        status.text = if (pauseNow) "Reproducción pausada en los canales seleccionados." else "Reproducción reanudada."
     }
 
     private fun startTest(sameTone: Boolean = false) {
@@ -629,6 +657,8 @@ class MainActivity : Activity() {
     private fun stopTest(message: String) {
         running.set(false)
         mediaRunning.set(false)
+        playbackPaused.set(false)
+        if (::pauseButton.isInitialized) pauseButton.text = "Pausar reproducción"
         try { stopService(Intent(this, PlaybackKeepAliveService::class.java)) } catch (_: Exception) {}
 
         // Si hay un decodificador activo, primero se detienen sus AudioTrack para
