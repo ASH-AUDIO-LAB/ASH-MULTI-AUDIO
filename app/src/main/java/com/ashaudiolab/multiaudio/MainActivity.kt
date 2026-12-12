@@ -263,6 +263,10 @@ class MainActivity : Activity() {
 
     private fun startMusicPlayback(uri: Uri) {
         stopTest("Preparando archivo de audio…")
+        if (mediaThread?.isAlive == true) {
+            status.text = "La sesión anterior aún está cerrándose. Espera un momento antes de iniciar otra reproducción."
+            return
+        }
         playbackPaused.set(false)
         pauseButton.text = "Pausar reproducción"
         refreshDevices()
@@ -518,6 +522,10 @@ class MainActivity : Activity() {
 
     private fun startTest(sameTone: Boolean = false) {
         stopTest("Preparando prueba")
+        if (mediaThread?.isAlive == true) {
+            status.text = "La sesión de música anterior aún está cerrándose. Espera un momento antes de iniciar la prueba."
+            return
+        }
         refreshDevices()
         val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             .filter { selected.contains(it.id) }
