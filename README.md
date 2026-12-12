@@ -77,3 +77,7 @@ La aplicación no continúa si Android rechaza la salida Bluetooth solicitada. T
 
 ### Cambio seguro entre sesiones
 La app comprueba que el decodificador de la sesión anterior haya terminado de cerrarse antes de permitir iniciar otra reproducción o prueba. Así evita solapar dos sesiones que todavía estén liberando sus canales de audio.
+
+
+### Pausa sin consumir las colas
+Al pausar la reproducción de un archivo, la aplicación pausa los AudioTrack y detiene temporalmente el bucle de decodificación. Así no sigue produciendo bloques PCM que puedan llenar las colas limitadas mientras las salidas están detenidas. Al reanudar, el decodificador continúa desde el punto pendiente.
