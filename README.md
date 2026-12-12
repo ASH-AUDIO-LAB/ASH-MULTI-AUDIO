@@ -65,3 +65,7 @@ Al detener una reproducción de archivo, la aplicación solicita primero el fin 
 
 ### Diagnóstico con señal idéntica
 La pantalla ofrece dos pruebas: tonos diferentes para distinguir qué canal suena y un tono idéntico en ambos canales para comprobar la reproducción simultánea de la misma señal. La prueba de tonos no sustituye la reproducción de un archivo musical ni la comprobación acústica en dos altavoces reales.
+
+
+### Pausa y reanudación
+Durante la reproducción de un archivo local aparecen controles para pausar y reanudar los canales de audio activos conjuntamente. La pausa detiene la salida de los AudioTrack de la sesión; las colas de audio están limitadas para evitar crecimiento de memoria mientras se pausa. La función debe validarse en el dispositivo físico con dos salidas Bluetooth.
