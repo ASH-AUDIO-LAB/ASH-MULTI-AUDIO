@@ -24,6 +24,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.math.PI
@@ -238,6 +240,8 @@ class MainActivity : Activity() {
         mediaThread = thread(name = "ASH-Media-Decoder") {
             var extractor: MediaExtractor? = null
             var decoder: MediaCodec? = null
+            val audioQueues = mutableListOf<ArrayBlockingQueue<ByteArray>>()
+            val audioWriters = mutableListOf<Thread>()
             try {
                 extractor = MediaExtractor()
                 extractor.setDataSource(this, uri, null)
@@ -311,6 +315,28 @@ class MainActivity : Activity() {
                                 track.setVolume(0.8f)
                                 synchronized(tracks) { tracks.add(track) }
                                 track.play()
+                                val queue = ArrayBlockingQueue<ByteArray>(8)
+                                audioQueues.add(queue)
+                                val writer = thread(name = "ASH-File-Writer-$index") {
+                                    try {
+                                        while (true) {
+                                            val pcm = queue.take()
+                                            if (pcm.isEmpty()) break
+                                            var offset = 0
+                                            while (offset < pcm.size && mediaRunning.get()) {
+                                                val written = track.write(pcm, offset, pcm.size - offset, AudioTrack.WRITE_BLOCKING)
+                                                if (written <= 0) throw IllegalStateException("Error de escritura en el canal ${index + 1}: $written")
+                                                offset += written
+                                            }
+                                        }
+                                    } catch (e: Exception) {
+                                        if (mediaRunning.get()) {
+                                            mediaRunning.set(false)
+                                            runOnUiThread { status.text = "Se ha interrumpido el canal ${index + 1}: ${e.message}" }
+                                        }
+                                    }
+                                }
+                                audioWriters.add(writer)
                                 runOnUiThread {
                                     status.text = "Canal ${index + 1}: ${device.productName} · ruta solicitada ${if (accepted) "aceptada" else "rechazada"}"
                                 }
@@ -352,16 +378,24 @@ class MainActivity : Activity() {
                                 val base = outputBuffer.duplicate()
                                 base.position(info.offset)
                                 base.limit(info.offset + info.size)
-                                synchronized(tracks) {
-                                    tracks.toList().forEach { track ->
-                                        val copy = base.duplicate()
-                                        track.write(copy, copy.remaining(), AudioTrack.WRITE_BLOCKING)
+                                val pcm = ByteArray(base.remaining())
+                                base.get(pcm)
+                                audioQueues.forEachIndexed { index, queue ->
+                                    if (!queue.offer(pcm.copyOf(), 750, TimeUnit.MILLISECONDS)) {
+                                        throw IllegalStateException("El canal ${index + 1} no puede seguir el ritmo de lectura. Se detiene para evitar acumular audio desincronizado.")
                                     }
                                 }
                             }
                             if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputFinished = true
                             decoder.releaseOutputBuffer(outputIndex, false)
                         }
+                    }
+                }
+                if (mediaRunning.get() && outputFinished) {
+                    audioQueues.forEach { it.put(ByteArray(0)) }
+                    audioWriters.forEach { it.join(3000) }
+                    if (audioWriters.any { it.isAlive }) {
+                        throw IllegalStateException("Un canal no terminó de vaciar su audio pendiente.")
                     }
                 }
                 runOnUiThread {
@@ -377,6 +411,12 @@ class MainActivity : Activity() {
                 try { decoder?.stop() } catch (_: Exception) {}
                 try { decoder?.release() } catch (_: Exception) {}
                 try { extractor?.release() } catch (_: Exception) {}
+                val activeTracks = synchronized(tracks) { tracks.toList() }
+                if (!completedNormally) {
+                    activeTracks.forEach { try { it.pause(); it.flush(); it.stop() } catch (_: Exception) {} }
+                    audioQueues.forEach { it.clear(); it.offer(ByteArray(0)) }
+                }
+                audioWriters.forEach { writer -> try { writer.join(750) } catch (_: InterruptedException) {} }
                 synchronized(tracks) {
                     tracks.forEach { try { it.pause(); it.flush(); it.stop(); it.release() } catch (_: Exception) {} }
                     tracks.clear()
