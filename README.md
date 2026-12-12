@@ -14,7 +14,7 @@ El proyecto compila mediante GitHub Actions y genera un APK de depuración. Esto
 - Actualización de la lista ante eventos de conexión/desconexión.
 - Prueba de tonos diferentes mediante dos objetos `AudioTrack` independientes.
 - Selección de un archivo local mediante el selector de documentos y decodificación con `MediaExtractor`/`MediaCodec`.
-- Envío del PCM decodificado a los dos canales de audio.
+- Envío del PCM decodificado a los dos canales mediante colas acotadas y un hilo de escritura independiente por salida, para evitar que una escritura lenta bloquee directamente a la otra.\n- Comprobación de la ruta efectiva comunicada por Android también durante la reproducción de archivos.\n- Validación del formato PCM (actualmente PCM de 16 bits, mono o estéreo), alineación de fotogramas y cambios de formato inesperados; los formatos no admitidos se rechazan de forma explícita.
 - Controles de volumen independientes para los `AudioTrack` activos.
 - Solicitud de una salida preferida distinta para cada canal y lectura de `AudioTrack.routedDevice` durante la prueba de tonos.
 - Servicio Android de primer plano declarado para la sesión de reproducción de archivos.
@@ -24,10 +24,10 @@ El proyecto compila mediante GitHub Actions y genera un APK de depuración. Esto
 
 - Compatibilidad real de dos salidas Bluetooth simultáneas en el HONOR 90 Smart.
 - Confirmación acústica de que ambos altavoces emiten a la vez.
-- Confirmación de las rutas efectivas durante la reproducción de archivos (el informe de rutas se consulta actualmente en la prueba de tonos).
+- Confirmación acústica de las dos salidas durante la reproducción de archivos, además del diagnóstico de rutas que informa Android.
 - Estabilidad prolongada, pantalla apagada, cambio de aplicación y desconexiones durante la reproducción.
 - Sincronización y compensación de latencia entre altavoces.
-- Manejo más amplio de formatos PCM de salida del decodificador y archivos multicanal.
+- Ampliar el soporte de formatos PCM (por ejemplo, PCM float) y archivos multicanal.
 - Reproductor completo: pausa, reanudación, avance, biblioteca y estado de reproducción.
 - Verificación de que el servicio de primer plano mantiene de forma fiable la sesión en los distintos firmwares Android.
 
