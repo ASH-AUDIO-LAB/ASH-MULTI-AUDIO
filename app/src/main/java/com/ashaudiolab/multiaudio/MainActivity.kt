@@ -326,9 +326,9 @@ class MainActivity : Activity() {
                                 }.distinct()
                                 runOnUiThread {
                                     if (mediaRunning.get()) {
-                                        status.text = routeLines.joinToString("\\n") +
-                                            if (routeIds.size == 2) "\\n\\nAndroid informa de dos rutas distintas. Aún hay que confirmar que ambos altavoces suenan físicamente."
-                                            else "\\n\\nNo se han confirmado dos rutas distintas durante esta reproducción."
+                                        status.text = routeLines.joinToString("\n") +
+                                            if (routeIds.size == 2) "\n\nAndroid informa de dos rutas distintas. Aún hay que confirmar que ambos altavoces suenan físicamente."
+                                            else "\n\nNo se han confirmado dos rutas distintas durante esta reproducción."
                                     }
                                 }
                             }
