@@ -283,17 +283,30 @@ class MainActivity : Activity() {
                             val format = decoder.outputFormat
                             val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                             val channelCount = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                            if (sampleRate !in 8000..192000) throw IllegalArgumentException("Frecuencia de audio no compatible: $sampleRate Hz.")
                             if (channelCount !in 1..2) throw IllegalArgumentException("Este archivo tiene $channelCount canales; la prueba admite mono o estéreo.")
+                            val pcmEncoding = if (format.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                                format.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                            } else {
+                                AudioFormat.ENCODING_PCM_16BIT
+                            }
+                            if (pcmEncoding != AudioFormat.ENCODING_PCM_16BIT) {
+                                throw IllegalArgumentException("El decodificador entrega PCM con codificación $pcmEncoding. De momento solo se admite PCM de 16 bits; no se enviará audio mal interpretado.")
+                            }
                             val channelMask = if (channelCount == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
-                            val minBuffer = AudioTrack.getMinBufferSize(sampleRate, channelMask, AudioFormat.ENCODING_PCM_16BIT)
+                            val minBuffer = AudioTrack.getMinBufferSize(sampleRate, channelMask, pcmEncoding)
                             if (minBuffer <= 0) throw IllegalStateException("Formato PCM no compatible: $sampleRate Hz.")
                             outputs.take(2).forEachIndexed { index, device ->
                                 val track = AudioTrack.Builder()
                                     .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                                    .setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(channelMask).build())
+                                    .setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate).setEncoding(pcmEncoding).setChannelMask(channelMask).build())
                                     .setBufferSizeInBytes(minBuffer.coerceAtLeast(8192) * 2)
                                     .setTransferMode(AudioTrack.MODE_STREAM)
                                     .build()
+                                if (track.state != AudioTrack.STATE_INITIALIZED) {
+                                    track.release()
+                                    throw IllegalStateException("No se pudo inicializar el canal ${index + 1} para este archivo.")
+                                }
                                 val accepted = track.setPreferredDevice(device)
                                 track.setVolume(0.8f)
                                 synchronized(tracks) { tracks.add(track) }
