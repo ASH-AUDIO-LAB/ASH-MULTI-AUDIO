@@ -316,6 +316,12 @@ class MainActivity : Activity() {
                 var audioFormatReady = false
                 val info = MediaCodec.BufferInfo()
                 while (mediaRunning.get() && !outputFinished) {
+                    // Al pausar, congelamos también el decodificador: las colas no se llenan
+                    // mientras AudioTrack está pausado y la reanudación continúa desde el mismo punto.
+                    if (playbackPaused.get()) {
+                        Thread.sleep(25)
+                        continue
+                    }
                     if (!inputFinished) {
                         val inputIndex = decoder.dequeueInputBuffer(10000)
                         if (inputIndex >= 0) {
