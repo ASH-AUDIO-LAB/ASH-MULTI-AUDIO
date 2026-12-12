@@ -304,6 +304,34 @@ class MainActivity : Activity() {
                             }
                             audioFormatReady = true
                             runOnUiThread { buildVolumeControls() }
+
+                            // Comprueba la ruta efectiva también durante la reproducción de archivos.
+                            // La aceptación de setPreferredDevice() por sí sola no demuestra el enrutamiento.
+                            val routeTracks = synchronized(tracks) { tracks.toList() }
+                            thread(name = "ASH-File-Route-Check") {
+                                try { Thread.sleep(1500) } catch (_: InterruptedException) {}
+                                val routeLines = routeTracks.mapIndexed { index, activeTrack ->
+                                    val routed = try { activeTrack.routedDevice } catch (_: Exception) { null }
+                                    if (routed == null) {
+                                        "Canal ${index + 1}: Android no informa de la salida efectiva."
+                                    } else {
+                                        val routeName = try { routed.productName?.toString() ?: "Dispositivo sin nombre" } catch (_: Exception) { "Dispositivo de audio" }
+                                        val expected = outputs.getOrNull(index)?.id
+                                        "Canal ${index + 1}: ${routeName} · ${typeName(routed.type)} · ID ${routed.id}" +
+                                            if (expected == routed.id) " (coincide con la selección)" else " (NO coincide con la selección)"
+                                    }
+                                }
+                                val routeIds = routeTracks.mapNotNull { activeTrack ->
+                                    try { activeTrack.routedDevice?.id } catch (_: Exception) { null }
+                                }.distinct()
+                                runOnUiThread {
+                                    if (mediaRunning.get()) {
+                                        status.text = routeLines.joinToString("\\n") +
+                                            if (routeIds.size == 2) "\\n\\nAndroid informa de dos rutas distintas. Aún hay que confirmar que ambos altavoces suenan físicamente."
+                                            else "\\n\\nNo se han confirmado dos rutas distintas durante esta reproducción."
+                                    }
+                                }
+                            }
                         }
                         outputIndex >= 0 -> {
                             val outputBuffer = decoder.getOutputBuffer(outputIndex)
