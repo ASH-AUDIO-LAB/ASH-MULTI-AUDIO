@@ -61,3 +61,7 @@ La aplicación guarda los dos dispositivos elegidos y trata de reconocerlos al r
 
 ### Cierre seguro de reproducción
 Al detener una reproducción de archivo, la aplicación solicita primero el fin de las escrituras y deja que el hilo decodificador libere sus propios recursos. Si el cierre tarda más de 1,5 segundos, evita liberar los AudioTrack desde otro hilo mientras aún podrían estar utilizándose.
+
+
+### Diagnóstico con señal idéntica
+La pantalla ofrece dos pruebas: tonos diferentes para distinguir qué canal suena y un tono idéntico en ambos canales para comprobar la reproducción simultánea de la misma señal. La prueba de tonos no sustituye la reproducción de un archivo musical ni la comprobación acústica en dos altavoces reales.
