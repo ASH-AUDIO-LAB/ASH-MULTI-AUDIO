@@ -418,11 +418,18 @@ class MainActivity : Activity() {
                                 val routeIds = routeTracks.mapNotNull { activeTrack ->
                                     try { activeTrack.routedDevice?.id } catch (_: Exception) { null }
                                 }.distinct()
+                                val bothSelectedRoutesActive = routeTracks.size == 2 && routeTracks.indices.all { index ->
+                                    try { routeTracks[index].routedDevice?.id == outputs[index].id } catch (_: Exception) { false }
+                                }
                                 runOnUiThread {
                                     if (mediaRunning.get()) {
-                                        status.text = routeLines.joinToString("\n") +
-                                            if (routeIds.size == 2) "\n\nAndroid informa de dos rutas distintas. Aún hay que confirmar que ambos altavoces suenan físicamente."
-                                            else "\n\nNo se han confirmado dos rutas distintas durante esta reproducción."
+                                        if (!bothSelectedRoutesActive) {
+                                            stopTest("Reproducción detenida: Android no está enviando los dos canales a los altavoces seleccionados.")
+                                        } else {
+                                            status.text = routeLines.joinToString("\n") +
+                                                if (routeIds.size == 2) "\n\nAndroid informa de dos rutas distintas. Aún hay que confirmar que ambos altavoces suenan físicamente."
+                                                else "\n\nNo se han confirmado dos rutas distintas durante esta reproducción."
+                                        }
                                     }
                                 }
                             }
@@ -598,10 +605,17 @@ class MainActivity : Activity() {
             val distinctRoutes = report.mapNotNull { line ->
                 Regex("ID (\\d+)").find(line)?.groupValues?.get(1)
             }.distinct().size
+            val bothSelectedRoutesActive = activeTracks.size == 2 && activeTracks.indices.all { index ->
+                try { activeTracks[index].routedDevice?.id == outputs[index].id } catch (_: Exception) { false }
+            }
             runOnUiThread {
                 if (running.get()) {
-                    status.text = report.joinToString("\n") +
-                        if (distinctRoutes == 2) "\n\nAndroid informa de dos rutas distintas. Falta confirmar que ambos altavoces suenan." else "\n\nNo se han confirmado dos rutas distintas."
+                    if (!bothSelectedRoutesActive) {
+                        stopTest("Prueba detenida: Android no está enviando ambos canales a los altavoces seleccionados.")
+                    } else {
+                        status.text = report.joinToString("\n") +
+                            if (distinctRoutes == 2) "\n\nAndroid informa de dos rutas distintas. Falta confirmar que ambos altavoces suenan." else "\n\nNo se han confirmado dos rutas distintas."
+                    }
                 }
             }
         }
